@@ -41,6 +41,7 @@ import { PianificaHub }          from '@/features/pianifica/PianificaHub'
 import { ShareCardViaggio }      from './ShareCardViaggio'
 import { LinkPubblicoSheet }    from './LinkPubblicoSheet'
 import { useRicordi }       from '@/hooks/useRicordi'
+import { useLuoghiSalvati } from '@/hooks/useLuoghiSalvati'
 import { useReorderRicordi } from '@/hooks/useCrudRicordo'
 import type { Ricordo } from '@/types'
 import { useCoversByViaggio, useCoverViaggio, useFotoCountByViaggio } from '@/hooks/useFoto'
@@ -122,6 +123,9 @@ export function ViaggioDetailPage() {
 
   const { data: viaggio, isLoading } = useViaggio(id)
   const { data: stats } = useStatisticheViaggio(id)
+  // Posti di "Voglio andarci" collegati al viaggio: abilitano la proposta di programma
+  const { luoghi: luoghiSalvati } = useLuoghiSalvati()
+  const haPostiSalvati = luoghiSalvati.some((l) => l.viaggio_id === id)
   const { data: ricordi = [], isLoading: isLoadingRicordi } = useRicordi(id)
   const { reorder: reorderRicordi } = useReorderRicordi(id ?? '')
   // Ordine manuale (drag & drop) solo per questa pagina — Diario/Home/
@@ -481,7 +485,9 @@ export function ViaggioDetailPage() {
               <div className="flex flex-col gap-2">
                 {[
                   viaggio.stato_effettivo === 'pianificato'
-                    ? { tag: 'ITI', label: 'Costruisci l\'itinerario', path: `/viaggi/${id}/itinerario` }
+                    ? (haPostiSalvati
+                        ? { tag: 'PRO', label: 'Crea il programma dai tuoi posti', path: `/viaggi/${id}/proposta` }
+                        : { tag: 'ITI', label: 'Costruisci l\'itinerario', path: `/viaggi/${id}/itinerario` })
                     : { tag: 'RIC', label: 'Scrivi il primo ricordo', path: `/nuovo-ricordo?viaggioId=${id}` },
                   { tag: 'PRE', label: 'Aggiungi le prenotazioni', path: `/viaggi/${id}/prenotazioni` },
                   { tag: 'VAL', label: 'Prepara la valigia', path: `/viaggi/${id}/valigia` },

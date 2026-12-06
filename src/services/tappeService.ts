@@ -62,3 +62,19 @@ export async function deleteTappa(
 
   return { error: error?.message ?? null }
 }
+
+// Inserimento di più tappe in una sola chiamata (es. "Proposta di viaggio").
+export async function createTappeBatch(
+  userId: string,
+  payloads: NuovaTappaViaggio[]
+): Promise<{ data: TappaViaggio[]; error: string | null }> {
+  if (payloads.length === 0) return { data: [], error: null }
+
+  const { data, error } = await supabase
+    .from('tappe_viaggio')
+    .insert(payloads.map((p) => ({ user_id: userId, ...p })))
+    .select()
+
+  if (error) return { data: [], error: error.message }
+  return { data: (data ?? []) as TappaViaggio[], error: null }
+}

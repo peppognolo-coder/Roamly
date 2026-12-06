@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { MapPin, Plus, ExternalLink } from 'lucide-react'
+import { MapPin, Plus, ExternalLink, Sparkles } from 'lucide-react'
 import { PageLayout }   from '@/components/layout/PageLayout'
 import { PageHeader }   from '@/components/layout/PageHeader'
 import { AnimatedPage } from '@/components/layout/AnimatedPage'
 import { useViaggio }   from '@/hooks/useViaggi'
 import { useTappe }     from '@/hooks/useTappe'
+import { useLuoghiSalvati } from '@/hooks/useLuoghiSalvati'
 import { useRealtimeSync } from '@/hooks/useRealtimeSync'
 import { queryKeys }    from '@/lib/queryKeys'
 import { isoDateLocale } from '@/lib/viaggi-utils'
@@ -76,6 +77,8 @@ export function ItinerarioPage() {
   const { data: viaggio } = useViaggio(viaggioId)
   const { data: tappe = [], isLoading } = useTappe(viaggioId)
   const [giornoSelezionato, setGiornoSelezionato] = useState<string | null>(null)
+  const { luoghi: luoghiSalvati } = useLuoghiSalvati()
+  const postiDelViaggio = luoghiSalvati.filter((l) => l.viaggio_id === viaggioId).length
 
   useRealtimeSync('tappe_viaggio', 'viaggio_id', viaggioId, [queryKeys.tappe.byViaggio(viaggioId ?? '')])
 
@@ -136,6 +139,20 @@ export function ItinerarioPage() {
                 <Plus size={14} />
                 Aggiungi tappa
               </button>
+              {postiDelViaggio > 0 && (
+                <button
+                  onClick={() => navigate(`/viaggi/${viaggioId}/proposta`)}
+                  className="
+                    flex items-center gap-1.5 px-4 py-2 rounded-full
+                    bg-roamly-g7 text-roamly-g0 border border-roamly-g5
+                    font-dm-sans text-sm font-medium
+                    active:scale-[0.98] transition-all duration-150
+                  "
+                >
+                  <Sparkles size={14} />
+                  Crea il programma dai tuoi {postiDelViaggio} posti
+                </button>
+              )}
             </div>
           ) : (
             <>

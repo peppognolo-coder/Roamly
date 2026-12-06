@@ -74,6 +74,7 @@ const MembriPage             = lazy(() => import('@/features/inviti/MembriPage')
 
 // AttivitaPage carica Leaflet (~150 KB) — lazy, così pesa solo per
 // chi apre davvero la mappa, non su ogni utente al primo avvio.
+const PropostaViaggioPage   = lazy(() => import('@/features/pianifica/PropostaViaggioPage').then((m) => ({ default: m.PropostaViaggioPage })))
 const AttivitaPage = lazy(() =>
   import('@/features/pianifica/AttivitaPage').then((m) => ({ default: m.AttivitaPage }))
 )
@@ -237,6 +238,10 @@ const routes: RouteObject[] = [
   {
     path: '/viaggi/:id/itinerario',
     element: <Protected><ItinerarioPage /></Protected>,
+  },
+  {
+    path: '/viaggi/:id/proposta',
+    element: <Protected><PropostaViaggioPage /></Protected>,
   },
   {
     path: '/viaggi/:id/attivita',

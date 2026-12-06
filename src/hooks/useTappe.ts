@@ -5,11 +5,13 @@ import { queryKeys } from '@/lib/queryKeys'
 import { useToast } from '@/hooks/useToast'
 import {
   getTappe,
+  createTappeBatch,
   createTappa,
   updateTappa,
   deleteTappa,
 } from '@/services/tappeService'
 import { useAuth } from '@/hooks/useAuth'
+import { updateViaggio } from '@/services/viaggiService'
 import type { NuovaTappaViaggio, ModificaTappaViaggio } from '@/types'
 
 // ============================================================
@@ -124,4 +126,39 @@ export function useDeleteTappa(viaggioId: string, redirectTo: string) {
     isLoading: mutation.isPending,
     error,
   }
+}
+
+// ------------------------------------------------------------
+// useCreaProgramma — salva in un colpo solo le tappe della
+// "Proposta di viaggio" (ed eventualmente le date del viaggio,
+// se non c'erano). Se qualcosa fallisce lancia un errore con il
+// messaggio reale: la pagina lo mostra e l'utente può riprovare.
+// ------------------------------------------------------------
+
+export function useCreaProgramma(viaggioId: string) {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({
+      tappe,
+      date,
+    }: {
+      tappe: NuovaTappaViaggio[]
+      date?: { data_inizio: string; data_fine: string }
+    }) => {
+      if (!user) throw new Error('Utente non autenticato')
+      if (date) {
+        const r = await updateViaggio(viaggioId, date)
+        if (r.error) throw new Error(r.error)
+      }
+      const r = await createTappeBatch(user.id, tappe)
+      if (r.error) throw new Error(r.error)
+      return r.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.tappe.byViaggio(viaggioId) })
+      queryClient.invalidateQueries({ queryKey: queryKeys.viaggi.all })
+    },
+  })
 }
