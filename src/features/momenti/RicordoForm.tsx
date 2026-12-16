@@ -423,13 +423,13 @@ export function RicordoForm({
       <div className="flex flex-col gap-2 -mt-3">
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setMappaAperta(true)}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-roamly-g6 border border-roamly-g5
+            className="inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-roamly-g6 border border-roamly-g5
               font-dm-sans text-xs font-medium text-roamly-g1 focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3">
             <MapIcon size={14} aria-hidden="true" /> Scegli sulla mappa
           </button>
           {haPosizione && (
             <button type="button" onClick={rimuoviPosizione}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-roamly-g6 border border-roamly-g5
+              className="inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-roamly-g6 border border-roamly-g5
                 font-dm-sans text-xs font-medium text-roamly-g1 focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3">
               <MapPinOff size={14} aria-hidden="true" /> Togli la posizione
             </button>
@@ -445,11 +445,11 @@ export function RicordoForm({
             <Camera size={16} aria-hidden="true" className="shrink-0 text-roamly-g1" />
             <p className="flex-1 font-dm-sans text-xs text-roamly-ink">La foto ha una posizione. Vuoi usarla?</p>
             <button type="button" onClick={() => applicaPosizioneFoto(suggerimentoPosizione)}
-              className="h-9 px-3 rounded-full bg-roamly-ink text-white font-dm-sans text-xs font-semibold">
+              className="h-11 px-4 rounded-full bg-roamly-ink text-white font-dm-sans text-xs font-semibold">
               Usa
             </button>
             <button type="button" onClick={() => setSuggerimentoRifiutato(true)}
-              className="h-9 px-2 font-dm-sans text-xs text-roamly-ink-soft">
+              className="h-11 px-3 font-dm-sans text-xs text-roamly-ink-soft">
               No
             </button>
           </div>

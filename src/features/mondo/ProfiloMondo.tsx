@@ -72,7 +72,7 @@ export function ProfiloMondo({ stats, salvati }: { stats: MondoStats; salvati: B
                 className={`rounded-2xl border px-2 py-3 text-center ${ok ? 'bg-white border-[#2dd4bf]' : 'bg-roamly-g6 border-roamly-g5'}`}>
                 <p className={`text-2xl leading-none ${ok ? '' : 'grayscale opacity-40'}`} aria-hidden="true">{b.icona}</p>
                 <p className="font-dm-sans text-xs font-semibold text-roamly-g0 mt-1.5 leading-tight">{b.titolo}</p>
-                <p className="font-dm-sans text-[10px] text-roamly-muted mt-0.5 leading-tight">
+                <p className="font-dm-sans text-[11px] text-roamly-muted mt-0.5 leading-tight">
                   {ok
                     ? (quando ? `Sbloccato il ${new Date(quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })}` : 'Sbloccato')
                     : b.descrizione}

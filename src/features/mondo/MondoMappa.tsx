@@ -5,6 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { GeoData } from './geo'
 import type { FiltriMondo } from './filtriMondo'
 import type { Visita } from './types'
+import { MappaNonDisponibile } from './MappaBoundary'
 
 // ============================================================
 // ROAMLY — MondoMappa
@@ -36,15 +37,18 @@ export default function MondoMappa({ geo, filtri, visite, onPaese }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mappa = useRef<maplibregl.Map | null>(null)
   const [pronta, setPronta] = useState(false)
+  const [nonDisponibile, setNonDisponibile] = useState(false)
   const onPaeseRef = useRef(onPaese)
   onPaeseRef.current = onPaese
   const ultimo = visite[visite.length - 1]
 
   // Creazione della mappa (una volta sola)
   useEffect(() => {
-    if (!box.current) return
+    if (!box.current || nonDisponibile) return
     const centro: [number, number] = ultimo ? [ultimo.lng, ultimo.lat] : [10, 40]
-    const map = new maplibregl.Map({
+    let map: maplibregl.Map
+    try {
+    map = new maplibregl.Map({
       container: box.current,
       center: centro,
       zoom: ultimo ? 3 : 2.3,
@@ -61,6 +65,13 @@ export default function MondoMappa({ geo, filtri, visite, onPaese }: Props) {
         },
       },
     })
+    } catch (e) {
+      // WebGL non disponibile (telefono molto vecchio, risparmio energetico, browser in modalità limitata)
+      console.error('[Mondo] mappa non creata:', e)
+      setNonDisponibile(true)
+      return
+    }
+    map.on('webglcontextlost', () => setNonDisponibile(true))
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Natural Earth · MapLibre' }))
     if (riduciMovimento()) map.dragRotate.disable()
 
@@ -97,8 +108,7 @@ export default function MondoMappa({ geo, filtri, visite, onPaese }: Props) {
     mappa.current = map
     return () => { map.remove(); mappa.current = null; setPronta(false) }
     // La mappa si crea una volta: filtri e visite si aggiornano nell'effetto sotto.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [geo])
+  }, [geo, nonDisponibile])
 
   // Aggiornamento di filtri e punti: nessun ricaricamento della mappa
   useEffect(() => {
@@ -115,6 +125,8 @@ export default function MondoMappa({ geo, filtri, visite, onPaese }: Props) {
       features: visite.map(v => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [v.lng, v.lat] } })),
     })
   }, [filtri, visite, pronta])
+
+  if (nonDisponibile) return <MappaNonDisponibile onRiprova={() => setNonDisponibile(false)} />
 
   return (
     <div

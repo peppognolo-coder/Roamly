@@ -7,6 +7,7 @@ import { AnimatedPage } from '@/components/layout/AnimatedPage'
 import { useMondoStats } from '@/hooks/useMondoStats'
 import { useBadgeMondo, useRegistraBadgeMancanti } from '@/hooks/useBadgeMondo'
 import { ProfiloMondo } from './ProfiloMondo'
+import { MappaBoundary } from './MappaBoundary'
 import { filtriMondo } from './filtriMondo'
 import { SchedaPaese } from './SchedaPaese'
 import { nomePaese } from './paesi-it'
@@ -81,9 +82,11 @@ export function MondoPage() {
             {pronto && (
               <>
                 <div className="relative h-[55dvh] min-h-[320px] rounded-2xl overflow-hidden bg-[#04101a] shadow-roamly">
-                  <Suspense fallback={<div className="w-full h-full animate-pulse" role="status" aria-label="Caricamento del globo" />}>
-                    <MondoMappa geo={geo} filtri={filtri} visite={visite} onPaese={setSelezionato} />
-                  </Suspense>
+                  <MappaBoundary>
+                    <Suspense fallback={<div className="w-full h-full animate-pulse" role="status" aria-label="Caricamento del globo" />}>
+                      <MondoMappa geo={geo} filtri={filtri} visite={visite} onPaese={setSelezionato} />
+                    </Suspense>
+                  </MappaBoundary>
                   {stats.visite === 0 && (
                     <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-[#0c1a23]/90 text-white px-4 py-3">
                       <p className="font-lora text-base">Il tuo mondo è ancora buio</p>
@@ -94,10 +97,13 @@ export function MondoPage() {
                   )}
                 </div>
 
-                {selezionato && (
-                  <SchedaPaese paese={selezionato} stats={stats} regioniTotali={geo.regioniPerPaese[selezionato]}
-                    modalita={modalita} onChiudi={() => setSelezionato(null)} />
-                )}
+                {/* Regione "viva": chi usa lo screen reader sente la scheda quando si apre */}
+                <div aria-live="polite">
+                  {selezionato && (
+                    <SchedaPaese paese={selezionato} stats={stats} regioniTotali={geo.regioniPerPaese[selezionato]}
+                      modalita={modalita} onChiudi={() => setSelezionato(null)} />
+                  )}
+                </div>
 
                 {/* Stesse informazioni del globo, in forma accessibile */}
                 {paesiOrdinati.length > 0 ? (
@@ -109,7 +115,7 @@ export function MondoPage() {
                       {paesiOrdinati.map(p => (
                         <li key={p}>
                           <button type="button" onClick={() => setSelezionato(p)} aria-pressed={selezionato === p}
-                            className={`h-9 px-3 rounded-full border font-dm-sans text-xs font-medium
+                            className={`min-h-11 px-3.5 rounded-full border font-dm-sans text-xs font-medium
                               focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3
                               ${selezionato === p ? 'bg-roamly-g0 border-roamly-g0 text-white' : 'bg-white border-roamly-g5 text-roamly-g0'}`}>
                             {nomePaese(p)}
