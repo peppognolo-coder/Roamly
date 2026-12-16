@@ -12,7 +12,27 @@ import {
 } from '@/services/ricordiService'
 import { useAuth } from '@/hooks/useAuth'
 import { useVerificaTraguardi } from '@/hooks/useBadges'
+import { sincronizzaVisita } from '@/features/mondo/mondoService'
+import type { ExtraPosizione } from '@/features/mondo/visita'
 import type { NuovoRicordo, ModificaRicordo, Ricordo } from '@/types'
+
+// Allinea la visita del Mondo al ricordo salvato. Non deve MAI far fallire il salvataggio del ricordo:
+// se qualcosa va storto si registra l'errore e il ricordo resta salvato (la visita si riallinea al
+// prossimo salvataggio di quel ricordo).
+async function aggiornaVisita(
+  queryClient: ReturnType<typeof useQueryClient>,
+  userId: string,
+  ricordo: Ricordo,
+  extra?: ExtraPosizione,
+) {
+  try {
+    await sincronizzaVisita(userId, ricordo, extra)
+  } catch (e) {
+    console.error('[Mondo] visita non aggiornata:', e)
+  } finally {
+    queryClient.invalidateQueries({ queryKey: queryKeys.mondo.visite(userId) })
+  }
+}
 
 // ============================================================
 // ROAMLY — useCrudRicordo
@@ -53,11 +73,11 @@ export function useCreateRicordo(
   const { verifica: verificaTraguardi } = useVerificaTraguardi()
 
   const mutation = useMutation({
-    mutationFn: (payload: NuovoRicordo) => {
+    mutationFn: ({ payload }: { payload: NuovoRicordo; mondo?: ExtraPosizione }) => {
       if (!user) throw new Error('Utente non autenticato')
       return createRicordo(user.id, payload)
     },
-    onSuccess: (result, payload) => {
+    onSuccess: (result, { payload, mondo }) => {
       if (result.error) {
         setError('Impossibile salvare il ricordo. Riprova.')
         return
@@ -72,6 +92,11 @@ export function useCreateRicordo(
       queryClient.invalidateQueries({ queryKey: queryKeys.ricordi.recenti(user!.id) })
       // Invalida statistiche utente globali (Sprint 5 — Quick Stats Home)
       queryClient.invalidateQueries({ queryKey: queryKeys.statistiche.utente(user!.id) })
+
+      // Visita del Mondo (solo se il ricordo ha una posizione) — in background, non blocca nulla
+      if (result.data && result.data.lat != null && result.data.lng != null) {
+        void aggiornaVisita(queryClient, user!.id, result.data, mondo)
+      }
 
       // Callback post-creazione (es. NuovoRicordoPage → upload foto pre-selezionate)
       if (opzioni?.onCreato && result.data) {
@@ -88,7 +113,7 @@ export function useCreateRicordo(
   })
 
   return {
-    createRicordo: mutation.mutate,
+    createRicordo: (payload: NuovoRicordo, mondo?: ExtraPosizione) => mutation.mutate({ payload, mondo }),
     isLoading:     mutation.isPending,
     error,
     clearError:    () => setError(null),
@@ -108,8 +133,9 @@ export function useUpdateRicordo(ricordoId: string, viaggioId?: string) {
   const { showSuccess } = useToast()
 
   const mutation = useMutation({
-    mutationFn: (payload: ModificaRicordo) => updateRicordo(ricordoId, payload),
-    onSuccess: (result) => {
+    mutationFn: ({ payload }: { payload: ModificaRicordo; mondo?: ExtraPosizione }) =>
+      updateRicordo(ricordoId, payload),
+    onSuccess: (result, { mondo }) => {
       if (result.error) {
         setError('Impossibile salvare le modifiche. Riprova.')
         return
@@ -129,6 +155,8 @@ export function useUpdateRicordo(ricordoId: string, viaggioId?: string) {
       // Invalida ricordi recenti: Sprint 5 (Home + B45) non deve vedere dati obsoleti
       if (user) {
         queryClient.invalidateQueries({ queryKey: queryKeys.ricordi.recenti(user.id) })
+        // Visita del Mondo: segue la posizione del ricordo (la toglie se la posizione è stata rimossa)
+        if (result.data) void aggiornaVisita(queryClient, user.id, result.data, mondo)
       }
     },
     onError: () => {
@@ -137,7 +165,7 @@ export function useUpdateRicordo(ricordoId: string, viaggioId?: string) {
   })
 
   return {
-    updateRicordo: mutation.mutate,
+    updateRicordo: (payload: ModificaRicordo, mondo?: ExtraPosizione) => mutation.mutate({ payload, mondo }),
     isLoading:     mutation.isPending,
     isSuccess:     mutation.isSuccess && !error,
     error,
@@ -180,6 +208,8 @@ export function useDeleteRicordo(viaggioId?: string) {
       if (user) {
         queryClient.invalidateQueries({ queryKey: queryKeys.ricordi.recenti(user.id) })
         queryClient.invalidateQueries({ queryKey: queryKeys.statistiche.utente(user.id) })
+        // Le visite del ricordo sono già sparite nel DB (ON DELETE CASCADE): basta rileggere
+        queryClient.invalidateQueries({ queryKey: queryKeys.mondo.visite(user.id) })
       }
 
       setError(null)
