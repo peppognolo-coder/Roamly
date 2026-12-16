@@ -277,4 +277,16 @@ export const queryKeys = {
     byUtente: (userId: string) => ['badges', 'utente', userId] as const,
   },
 
+  // ----------------------------------------------------------
+  // MONDO — visite (luoghi visitati) e preferenze
+  // ----------------------------------------------------------
+  mondo: {
+    /** ['mondo'] — root per invalidazioni bulk */
+    all: ['mondo'] as const,
+    /** ['mondo', 'visite', userId] — tutte le visite dell'utente */
+    visite: (userId: string) => ['mondo', 'visite', userId] as const,
+    /** ['mondo', 'profilo', userId] — preferenze (modalità, privacy) */
+    profilo: (userId: string) => ['mondo', 'profilo', userId] as const,
+  },
+
 } as const
