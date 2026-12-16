@@ -5,6 +5,8 @@ import { PageLayout } from '@/components/layout/PageLayout'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { AnimatedPage } from '@/components/layout/AnimatedPage'
 import { useMondoStats } from '@/hooks/useMondoStats'
+import { useBadgeMondo, useRegistraBadgeMancanti } from '@/hooks/useBadgeMondo'
+import { ProfiloMondo } from './ProfiloMondo'
 import { filtriMondo } from './filtriMondo'
 import { SchedaPaese } from './SchedaPaese'
 import { nomePaese } from './paesi-it'
@@ -21,6 +23,8 @@ const MODALITA: { id: Modalita; titolo: string; nota: string }[] = [
 export function MondoPage() {
   const { stats, geo, visite, modalita, setModalita, erroreModalita, isLoading, isError, riprova } = useMondoStats()
   const [selezionato, setSelezionato] = useState<string | null>(null)
+  const { data: badgeSalvati = [] } = useBadgeMondo()
+  useRegistraBadgeMancanti(stats, geo?.regioniPerPaese)
 
   const filtri = useMemo(() => (stats && geo ? filtriMondo(stats, geo, modalita) : null), [stats, geo, modalita])
   const paesiOrdinati = useMemo(
@@ -121,6 +125,8 @@ export function MondoPage() {
                     <Link to="/diario" className="underline">Scrivi un ricordo</Link> con un luogo e il tuo primo paese si sblocca.
                   </p>
                 )}
+
+                <ProfiloMondo stats={stats} salvati={badgeSalvati} />
               </>
             )}
           </div>

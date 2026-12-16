@@ -100,3 +100,25 @@ export async function salvaModalita(userId: string, modalita: Modalita): Promise
     .upsert({ user_id: userId, modalita: modalitaSchema.parse(modalita), updated_at: new Date().toISOString() })
   if (error) throw new Error(error.message)
 }
+
+// ------------------------------------------------------------
+// Badge del Mondo. La REGOLA di sblocco è nel codice (badges.ts): qui si salva solo
+// QUANDO è scattato, la prima volta. Un badge, una volta sbloccato, non si toglie.
+// ------------------------------------------------------------
+
+export interface BadgeSalvato { badge_id: string; sbloccato_il: string }
+
+export async function getBadgeSbloccati(): Promise<BadgeSalvato[]> {
+  const { data, error } = await supabase.from('badge_sbloccati').select('badge_id, sbloccato_il')
+  if (error) throw new Error(error.message)
+  return z.array(z.object({ badge_id: z.string(), sbloccato_il: z.string() })).parse(data ?? [])
+}
+
+/** Registra i badge nuovi. Se due schede lo fanno insieme, il secondo tentativo viene ignorato (la data resta la prima). */
+export async function registraBadge(userId: string, ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  const { error } = await supabase
+    .from('badge_sbloccati')
+    .upsert(ids.map(badge_id => ({ user_id: userId, badge_id })), { onConflict: 'user_id,badge_id', ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
+}

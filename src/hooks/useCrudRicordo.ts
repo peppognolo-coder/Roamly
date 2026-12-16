@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/hooks/useAuth'
 import { useVerificaTraguardi } from '@/hooks/useBadges'
 import { sincronizzaVisita } from '@/features/mondo/mondoService'
+import { verificaMondo, visitePrima } from '@/features/mondo/verificaMondo'
 import type { ExtraPosizione } from '@/features/mondo/visita'
 import type { NuovoRicordo, ModificaRicordo, Ricordo } from '@/types'
 
@@ -23,33 +24,22 @@ async function aggiornaVisita(
   queryClient: ReturnType<typeof useQueryClient>,
   userId: string,
   ricordo: Ricordo,
+  notifica: (messaggio: string) => void,
   extra?: ExtraPosizione,
 ) {
   try {
-    await sincronizzaVisita(userId, ricordo, extra)
+    const prima = await visitePrima(queryClient, userId)
+    const esito = await sincronizzaVisita(userId, ricordo, extra)
+    // Avvisi di sblocco solo se è nata o si è mossa una visita (togliere una posizione non toglie badge)
+    if (esito === 'creata' || esito === 'aggiornata') {
+      await verificaMondo(queryClient, userId, prima, notifica)
+      return
+    }
   } catch (e) {
     console.error('[Mondo] visita non aggiornata:', e)
-  } finally {
-    queryClient.invalidateQueries({ queryKey: queryKeys.mondo.visite(userId) })
   }
+  queryClient.invalidateQueries({ queryKey: queryKeys.mondo.visite(userId) })
 }
-
-// ============================================================
-// ROAMLY — useCrudRicordo
-// Mutations per create, update, delete, togglePreferito.
-//
-// Regola invalidazioni:
-//   create  → byViaggio + statistiche + recenti
-//   update  → byViaggio + detail + recenti          ← 🔴 fix: aggiunto recenti
-//   delete  → byViaggio + statistiche + recenti + removeDetail
-//   toggle  → ottimistico su byViaggio + detail; poi statistiche
-//
-// Regola viaggioId opzionale:
-//   useUpdateRicordo, useDeleteRicordo, useTogglePreferito
-//   accettano viaggioId?: string.
-//   Le invalidazioni che dipendono da viaggioId vengono eseguite
-//   solo se viaggioId è una stringa non vuota — mai queryKey orfane.
-// ============================================================
 
 // ------------------------------------------------------------
 // useCreateRicordo
@@ -95,7 +85,7 @@ export function useCreateRicordo(
 
       // Visita del Mondo (solo se il ricordo ha una posizione) — in background, non blocca nulla
       if (result.data && result.data.lat != null && result.data.lng != null) {
-        void aggiornaVisita(queryClient, user!.id, result.data, mondo)
+        void aggiornaVisita(queryClient, user!.id, result.data, showSuccess, mondo)
       }
 
       // Callback post-creazione (es. NuovoRicordoPage → upload foto pre-selezionate)
@@ -156,7 +146,7 @@ export function useUpdateRicordo(ricordoId: string, viaggioId?: string) {
       if (user) {
         queryClient.invalidateQueries({ queryKey: queryKeys.ricordi.recenti(user.id) })
         // Visita del Mondo: segue la posizione del ricordo (la toglie se la posizione è stata rimossa)
-        if (result.data) void aggiornaVisita(queryClient, user.id, result.data, mondo)
+        if (result.data) void aggiornaVisita(queryClient, user.id, result.data, showSuccess, mondo)
       }
     },
     onError: () => {

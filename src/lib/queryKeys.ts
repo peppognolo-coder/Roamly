@@ -287,6 +287,8 @@ export const queryKeys = {
     visite: (userId: string) => ['mondo', 'visite', userId] as const,
     /** ['mondo', 'profilo', userId] — preferenze (modalità, privacy) */
     profilo: (userId: string) => ['mondo', 'profilo', userId] as const,
+    /** ['mondo', 'badge', userId] — badge del Mondo già sbloccati (con data) */
+    badge: (userId: string) => ['mondo', 'badge', userId] as const,
   },
 
 } as const
