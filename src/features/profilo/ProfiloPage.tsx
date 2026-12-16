@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import {
-  UserCog, BarChart3, Trophy, HelpCircle, Info, ChevronRight, Clock, Bell, Map, Coins, Bookmark, Wallet,
+  UserCog, BarChart3, Globe2, Trophy, HelpCircle, Info, ChevronRight, Clock, Bell, Map, Coins, Bookmark, Wallet,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { PageLayout }   from '@/components/layout/PageLayout'
@@ -60,6 +60,13 @@ const VOCI: VoceHub[] = [
     descrizione: 'Viaggi, ricordi e paesi visitati',
     icon: BarChart3,
     path: '/profilo/statistiche',
+  },
+  {
+    id: 'mondo',
+    label: 'Il tuo mondo',
+    descrizione: 'I paesi che hai visitato sul globo',
+    icon: Globe2,
+    path: '/mondo',
   },
   {
     id: 'notifiche',

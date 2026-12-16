@@ -10,6 +10,7 @@ import { Button }                  from '@/components/ui/Button'
 import { RicordoForm }             from './RicordoForm'
 import { useViaggi }               from '@/hooks/useViaggi'
 import { useCreateRicordo }        from '@/hooks/useCrudRicordo'
+import { leggiPosizioneFoto, type PosizioneFoto } from '@/features/mondo/exif'
 import { useUploadFotoMultiplo }   from '@/hooks/useFoto'
 import { calcolaDurataViaggio }    from '@/lib/viaggi-utils'
 import type { RicordoFormData }    from './RicordoForm'
@@ -46,6 +47,7 @@ export function NuovoRicordoPage() {
 
   // Stato foto pre-selezionate (disponibile sempre, indipendente dal branch)
   const [filesDaAllegare, setFilesDaAllegare] = useState<File[]>([])
+  const [posizioneFoto, setPosizioneFoto] = useState<PosizioneFoto | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Scelta manuale del viaggio (selettore) e apertura del selettore
@@ -151,7 +153,7 @@ export function NuovoRicordoPage() {
       temperatura: data.temperatura ?? null,
       con_chi:     data.conChi,
       risposte:    pulisciRisposte(data.risposte),
-    })
+    }, { origine: data.origineLuogo, ora: data.oraVisita })
   }
 
   const isSubmitting = isLoading || isUploading
@@ -172,10 +174,24 @@ export function NuovoRicordoPage() {
     return durata ? Math.min(trascorsi, durata) : trascorsi
   })()
 
+  // EXIF dal file ORIGINALE (la compressione al salvataggio lo toglie): si propone la posizione
+  // della prima foto che ce l'ha, senza applicarla da sola.
+  function cercaPosizione(lista: File[]) {
+    void (async () => {
+      for (const f of lista) {
+        const p = await leggiPosizioneFoto(f)
+        if (p) { setPosizioneFoto(p); return }
+      }
+      setPosizioneFoto(null)
+    })()
+  }
+
   function handleFileInputChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files
     if (files && files.length > 0) {
-      setFilesDaAllegare(Array.from(files))
+      const lista = Array.from(files)
+      setFilesDaAllegare(lista)
+      cercaPosizione(lista)
     }
     e.target.value = ''
   }
@@ -195,7 +211,11 @@ export function NuovoRicordoPage() {
             />
             <button
               type="button"
-              onClick={() => setFilesDaAllegare((prev) => prev.filter((_, j) => j !== i))}
+              onClick={() => {
+                const resto = filesDaAllegare.filter((_, j) => j !== i)
+                setFilesDaAllegare(resto)
+                cercaPosizione(resto)
+              }}
               className="
                 absolute top-1 right-1
                 w-5 h-5 rounded-full bg-black/50
@@ -303,6 +323,7 @@ export function NuovoRicordoPage() {
             isLoading={isSubmitting}
             error={error}
             beforeTitolo={fotoGrid}
+            suggerimentoPosizione={posizioneFoto}
             hideSubmitButton
             bias={{
               lat: viaggioPreselezionato.destinazione_lat ?? undefined,

@@ -120,7 +120,7 @@ export function RicordoDetailPage() {
       temperatura: data.temperatura ?? null,
       con_chi:     data.conChi,
       risposte:    pulisciRisposte(data.risposte),
-    })
+    }, { origine: data.origineLuogo, ora: data.oraVisita })
   }
 
   function handleDelete() {

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Heart } from 'lucide-react'
+import { Heart, Map as MapIcon, MapPinOff, Camera } from 'lucide-react'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { LuogoSearchInput } from '@/components/ui/LuogoSearchInput'
@@ -12,10 +12,13 @@ import { MeteoPicker, ConChiPicker, DomandeRicordo, PosizioneButton } from './Co
 import { useMembriViaggio } from '@/hooks/useMembri'
 import { useAuth } from '@/hooks/useAuth'
 import { getMeteoGiorno } from '@/lib/meteo'
-import { nomeDaCoordinate } from '@/lib/geocoding'
 import { MOOD_OPTIONS, METEO_OPTIONS } from '@/types'
 import type { Mood, Meteo, Ricordo, SpotifyTrackSelezionato } from '@/types'
 import type { BiasGeocoding } from '@/lib/geocoding'
+import { ORIGINI } from '@/features/mondo/schemas'
+import type { PosizioneFoto } from '@/features/mondo/exif'
+
+const ScegliPuntoMappa = lazy(() => import('./ScegliPuntoMappa'))
 
 // ============================================================
 // ROAMLY — RicordoForm
@@ -66,6 +69,9 @@ const ricordoSchema = z.object({
     .or(z.literal('')),
   lat: z.number().nullable(),
   lng: z.number().nullable(),
+  // Come è stata scelta la posizione e (se da foto) a che ora: servono al Mondo, non sono campi del ricordo
+  origineLuogo: z.enum(ORIGINI).optional(),
+  oraVisita: z.number().min(0).lt(24).nullable().optional(),
   data: z.string().min(1, 'La data è obbligatoria'),
   preferito: z.boolean(),
   spotifyTrack: z
@@ -118,6 +124,8 @@ interface RicordoFormProps {
   viaggioId?: string
   /** Data pre-compilata in creazione (es. dalla Pagina del giorno). */
   dataIniziale?: string
+  /** Posizione letta dall'EXIF della prima foto allegata (solo in creazione). Proposta, mai applicata da sola. */
+  suggerimentoPosizione?: PosizioneFoto | null
 }
 
 // ------------------------------------------------------------
@@ -134,6 +142,7 @@ export function RicordoForm({
   hideSubmitButton = false,
   formId = 'ricordo-form',
   bias,
+  suggerimentoPosizione,
   viaggioId,
   dataIniziale,
 }: RicordoFormProps) {
@@ -225,6 +234,27 @@ export function RicordoForm({
     .map((m) => m.display_name?.trim())
     .filter((n): n is string => !!n)
 
+  // Punto sulla mappa (scelta manuale) e proposta di posizione dalla foto
+  const [mappaAperta, setMappaAperta] = useState(false)
+  const [suggerimentoRifiutato, setSuggerimentoRifiutato] = useState(false)
+  const haPosizione = latValue != null && lngValue != null
+
+  function applicaPosizioneFoto(p: PosizioneFoto) {
+    setValue('lat', p.lat, { shouldDirty: true })
+    setValue('lng', p.lng, { shouldDirty: true })
+    setValue('origineLuogo', 'foto_gps', { shouldDirty: true })
+    setValue('oraVisita', p.ora, { shouldDirty: true })
+    // niente ricerca del nome: le coordinate della foto non vanno a nessun servizio esterno
+    if (!watch('luogo')?.trim()) setValue('luogo', 'Posizione della foto', { shouldDirty: true })
+  }
+
+  function rimuoviPosizione() {
+    setValue('lat', null, { shouldDirty: true })
+    setValue('lng', null, { shouldDirty: true })
+    setValue('origineLuogo', undefined, { shouldDirty: true })
+    setValue('oraVisita', null, { shouldDirty: true })
+  }
+
   const [posCaricamento, setPosCaricamento] = useState(false)
   const [posErrore, setPosErrore] = useState<string | null>(null)
 
@@ -236,16 +266,14 @@ export function RicordoForm({
     setPosErrore(null)
     setPosCaricamento(true)
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
+      (pos) => {
         const { latitude, longitude } = pos.coords
         setValue('lat', latitude)
         setValue('lng', longitude)
-        try {
-          const nome = await nomeDaCoordinate(latitude, longitude)
-          setValue('luogo', (nome ?? 'Posizione attuale').slice(0, 80), { shouldDirty: true })
-        } catch {
-          setValue('luogo', 'Posizione attuale', { shouldDirty: true })
-        }
+        setValue('origineLuogo', 'manuale')
+        setValue('oraVisita', null)
+        // Nessuna ricerca del nome: le coordinate non vanno a servizi esterni. Il nome si scrive o si cerca a mano.
+        if (!watch('luogo')?.trim()) setValue('luogo', 'Posizione attuale', { shouldDirty: true })
         setPosCaricamento(false)
       },
       () => {
@@ -381,6 +409,8 @@ export function RicordoForm({
               setValue('luogo', luogo.label)
               setValue('lat', luogo.lat)
               setValue('lng', luogo.lng)
+              setValue('origineLuogo', 'ricerca')
+              setValue('oraVisita', null)
             }}
             error={errors.luogo?.message}
             bias={bias}
@@ -388,6 +418,60 @@ export function RicordoForm({
         )}
       />
       <PosizioneButton onClick={usaPosizione} caricamento={posCaricamento} errore={posErrore} />
+
+      {/* Posizione sulla mappa: scelta a mano, proposta dalla foto, rimozione */}
+      <div className="flex flex-col gap-2 -mt-3">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setMappaAperta(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-roamly-g6 border border-roamly-g5
+              font-dm-sans text-xs font-medium text-roamly-g1 focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3">
+            <MapIcon size={14} aria-hidden="true" /> Scegli sulla mappa
+          </button>
+          {haPosizione && (
+            <button type="button" onClick={rimuoviPosizione}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-roamly-g6 border border-roamly-g5
+                font-dm-sans text-xs font-medium text-roamly-g1 focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3">
+              <MapPinOff size={14} aria-hidden="true" /> Togli la posizione
+            </button>
+          )}
+        </div>
+        {haPosizione && (
+          <p className="font-dm-sans text-xs text-roamly-ink-soft">
+            Posizione registrata: questo ricordo conta per i paesi che hai visitato.
+          </p>
+        )}
+        {suggerimentoPosizione && !suggerimentoRifiutato && !haPosizione && (
+          <div className="flex items-center gap-2 rounded-2xl border border-roamly-g5 bg-roamly-g6 px-3 py-2">
+            <Camera size={16} aria-hidden="true" className="shrink-0 text-roamly-g1" />
+            <p className="flex-1 font-dm-sans text-xs text-roamly-ink">La foto ha una posizione. Vuoi usarla?</p>
+            <button type="button" onClick={() => applicaPosizioneFoto(suggerimentoPosizione)}
+              className="h-9 px-3 rounded-full bg-roamly-ink text-white font-dm-sans text-xs font-semibold">
+              Usa
+            </button>
+            <button type="button" onClick={() => setSuggerimentoRifiutato(true)}
+              className="h-9 px-2 font-dm-sans text-xs text-roamly-ink-soft">
+              No
+            </button>
+          </div>
+        )}
+      </div>
+      {mappaAperta && (
+        <Suspense fallback={null}>
+          <ScegliPuntoMappa
+            iniziale={haPosizione ? { lat: latValue as number, lng: lngValue as number } : null}
+            centro={bias?.lat != null && bias?.lng != null ? { lat: bias.lat, lng: bias.lng } : null}
+            onChiudi={() => setMappaAperta(false)}
+            onConferma={(lat, lng) => {
+              setValue('lat', lat, { shouldDirty: true })
+              setValue('lng', lng, { shouldDirty: true })
+              setValue('origineLuogo', 'manuale', { shouldDirty: true })
+              setValue('oraVisita', null, { shouldDirty: true })
+              if (!watch('luogo')?.trim()) setValue('luogo', 'Punto sulla mappa', { shouldDirty: true })
+              setMappaAperta(false)
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* 5. Data */}
       <Input
