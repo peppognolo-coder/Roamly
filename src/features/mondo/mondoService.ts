@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase'
 import { caricaGeo, localizza } from './geo'
-import { modalitaSchema, nuovaVisitaSchema, rigaVisitaSchema } from './schemas'
+import { modalitaSchema, nuovaVisitaSchema, ORIGINE_PRIMA, rigaVisitaSchema } from './schemas'
 import { costruisciVisita, stessePosizioni, type ExtraPosizione, type RicordoPosizione } from './visita'
 import type { Modalita, Visita } from './types'
 import { z } from 'zod'
@@ -11,8 +11,8 @@ import { z } from 'zod'
 // Le statistiche NON si salvano mai: si ricalcolano dalle visite.
 // ============================================================
 
-const COLONNE = 'id, nome, lat, lng, visitata_il, ora, paese, regione'
-const COLONNE_SYNC = `${COLONNE}, origine`
+const COLONNE = 'id, nome, lat, lng, visitata_il, ora, paese, regione, origine'
+const COLONNE_SYNC = COLONNE
 
 export async function getVisite(): Promise<{ data: Visita[]; error: string | null }> {
   const { data, error } = await supabase
@@ -23,7 +23,8 @@ export async function getVisite(): Promise<{ data: Visita[]; error: string | nul
   if (error) return { data: [], error: error.message }
   const parsed = z.array(rigaVisitaSchema).safeParse(data ?? [])
   if (!parsed.success) return { data: [], error: 'Dati delle visite non validi' }
-  return { data: parsed.data, error: null }
+  const data2: Visita[] = parsed.data.map(({ origine, ...v }) => (origine === ORIGINE_PRIMA ? { ...v, passata: true } : v))
+  return { data: data2, error: null }
 }
 
 async function getVisitaDelRicordo(ricordoId: string) {
@@ -120,5 +121,31 @@ export async function registraBadge(userId: string, ids: string[]): Promise<void
   const { error } = await supabase
     .from('badge_sbloccati')
     .upsert(ids.map(badge_id => ({ user_id: userId, badge_id })), { onConflict: 'user_id,badge_id', ignoreDuplicates: true })
+  if (error) throw new Error(error.message)
+}
+
+// ------------------------------------------------------------
+// "Dove sei già stato": luoghi segnati a mano, senza ricordo né viaggio.
+// Sono visite normali (origine 'prima'): paesi, regioni e badge si ricalcolano come sempre.
+// ------------------------------------------------------------
+
+export interface LuogoPassato { paese: string; regione: string | null; nome: string; lat: number; lng: number }
+
+/** Allinea i luoghi "già stato" alla scelta dell'utente: aggiunge i nuovi, toglie quelli deselezionati. Mai toccate le visite vere. */
+export async function salvaLuoghiPassati(userId: string, daAggiungere: LuogoPassato[], idDaTogliere: string[]): Promise<void> {
+  if (idDaTogliere.length > 0) {
+    const { error } = await supabase.from('visite').delete().in('id', idDaTogliere).eq('origine', ORIGINE_PRIMA)
+    if (error) throw new Error(error.message)
+  }
+  if (daAggiungere.length === 0) return
+  const oggi = new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD in ora locale
+  const righe = daAggiungere.map(l => ({
+    ...nuovaVisitaSchema.parse({
+      nome: l.nome, lat: l.lat, lng: l.lng, visitata_il: oggi, ora: null,
+      paese: l.paese, regione: l.regione, origine: ORIGINE_PRIMA, ricordo_id: null, viaggio_id: null,
+    }),
+    user_id: userId,
+  }))
+  const { error } = await supabase.from('visite').insert(righe)
   if (error) throw new Error(error.message)
 }

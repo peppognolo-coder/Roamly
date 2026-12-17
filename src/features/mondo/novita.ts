@@ -41,3 +41,12 @@ export function messaggiSblocco(n: Novita, nuoviBadge: string[], stats: MondoSta
   else if (nomi.length > 1) out.push(`${nomi.length} badge sbloccati: ${nomi.slice(0, 2).map(b => b.titolo).join(', ')}${nomi.length > 2 ? '…' : ''}`)
   return out.slice(0, 4)
 }
+
+/** Un solo avviso per chi segna in blocco i luoghi "già stato" (mai una raffica di notifiche). */
+export function messaggioPassato(n: Novita, nuoviBadge: string[]): string[] {
+  const parti: string[] = []
+  if (n.paesi.length > 0) parti.push(`${n.paesi.length} ${n.paesi.length === 1 ? 'paese aggiunto' : 'paesi aggiunti'}`)
+  if (n.regioni.length > 0) parti.push(`${n.regioni.length} ${n.regioni.length === 1 ? 'regione' : 'regioni'}`)
+  if (nuoviBadge.length > 0) parti.push(`${nuoviBadge.length} ${nuoviBadge.length === 1 ? 'badge sbloccato' : 'badge sbloccati'}`)
+  return parti.length > 0 ? [`Il tuo mondo è cresciuto: ${parti.join(' · ')}`] : []
+}

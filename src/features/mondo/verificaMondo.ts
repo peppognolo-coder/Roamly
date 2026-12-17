@@ -3,7 +3,7 @@ import { queryKeys } from '@/lib/queryKeys'
 import { caricaGeo } from './geo'
 import { badgeSbloccati } from './badges'
 import { calcolaStats } from './stats'
-import { badgeDaRegistrare, messaggiSblocco, novitaVisite } from './novita'
+import { badgeDaRegistrare, messaggiSblocco, messaggioPassato, novitaVisite } from './novita'
 import { getBadgeSbloccati, getVisite, registraBadge } from './mondoService'
 import type { Visita } from './types'
 
@@ -25,6 +25,8 @@ export async function verificaMondo(
   userId: string,
   prima: Visita[] | null,
   notifica: (messaggio: string) => void,
+  /** 'riepilogo' = inserimento in blocco ("già stato"): un solo avviso invece di uno per paese. */
+  modo: 'singolo' | 'riepilogo' = 'singolo',
 ): Promise<void> {
   try {
     const [{ data: dopo, error }, geo, salvati] = await Promise.all([getVisite(), caricaGeo(), getBadgeSbloccati()])
@@ -33,7 +35,9 @@ export async function verificaMondo(
     const statsPrima = prima ? calcolaStats(prima, geo, 'semplice') : null
     const nuovi = badgeDaRegistrare(badgeSbloccati(statsDopo), salvati.map(b => b.badge_id))
     await registraBadge(userId, nuovi)
-    messaggiSblocco(novitaVisite(statsPrima, statsDopo), nuovi, statsDopo, geo.regioniPerPaese).forEach(notifica)
+    const novita = novitaVisite(statsPrima, statsDopo)
+    const msg = modo === 'riepilogo' ? messaggioPassato(novita, nuovi) : messaggiSblocco(novita, nuovi, statsDopo, geo.regioniPerPaese)
+    msg.forEach(notifica)
   } catch (e) {
     console.error('[Mondo] verifica sblocchi non riuscita:', e)
   } finally {

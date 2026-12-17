@@ -2,6 +2,8 @@ import { z } from 'zod'
 
 export const ORIGINI = ['manuale', 'foto_gps', 'ricerca'] as const
 export type OrigineVisita = (typeof ORIGINI)[number]
+/** 'prima' = luogo segnato a mano come già visitato prima di Roamly (nessun ricordo, nessun viaggio). */
+export const ORIGINE_PRIMA = 'prima' as const
 
 /** Input per creare una visita (validato ai bordi del service, prima di toccare Supabase). */
 export const nuovaVisitaSchema = z.object({
@@ -12,7 +14,7 @@ export const nuovaVisitaSchema = z.object({
   ora: z.number().finite().min(0).lt(24).nullable(),
   paese: z.string().min(1),
   regione: z.string().min(1).nullable(),
-  origine: z.enum(ORIGINI),
+  origine: z.enum([...ORIGINI, ORIGINE_PRIMA]),
   ricordo_id: z.string().uuid().nullable(),
   viaggio_id: z.string().uuid().nullable(),
 })
@@ -30,4 +32,5 @@ export const rigaVisitaSchema = z.object({
   ora: z.union([z.number(), z.string()]).nullable().transform(v => (v === null ? null : Number(v))),
   paese: z.string(),
   regione: z.string().nullable(),
+  origine: z.string().optional(),
 })

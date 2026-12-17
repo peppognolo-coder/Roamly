@@ -11,8 +11,8 @@ export const haversineKm = (a: [number, number], b: [number, number]) => {
 export function calcolaStats(visite: Visita[], g: GeoData, modalita: Modalita): MondoStats {
   const perPaese: Record<string, Set<string>> = {}
   visite.forEach(v => { (perPaese[v.paese] ??= new Set()).add(v.regione ?? '*') })
-  // km in linea d'aria tra le visite in ordine di data (sort stabile: a parità di data vale l'ordine di inserimento)
-  const ord = [...visite].sort((a, b) => a.visitata_il.localeCompare(b.visitata_il))
+  // km in linea d'aria tra le visite VERE in ordine di data (i luoghi "già stato" non hanno data né percorso) (sort stabile: a parità di data vale l'ordine di inserimento)
+  const ord = visite.filter(v => !v.passata).sort((a, b) => a.visitata_il.localeCompare(b.visitata_il))
   let km = 0
   for (let i = 1; i < ord.length; i++) km += haversineKm([ord[i - 1].lng, ord[i - 1].lat], [ord[i].lng, ord[i].lat])
   const paesi = Object.keys(perPaese)
@@ -29,7 +29,7 @@ export function calcolaStats(visite: Visita[], g: GeoData, modalita: Modalita): 
     paesiCompleti: paesi.filter(c => tot[c] >= 3 && percentuale[c] >= 1).length,
     alba: visite.some(v => v.ora != null && v.ora >= 5 && v.ora <= 7.6),
     notte: visite.some(v => v.ora != null && (v.ora >= 22 || v.ora < 4)),
-    visite: visite.length, totalePaesi,
+    visite: visite.filter(v => !v.passata).length, passate: visite.filter(v => v.passata).length, totalePaesi,
     punteggioMondo: (modalita === 'semplice' ? paesi.length : paesi.reduce((a, c) => a + percentuale[c], 0)) / totalePaesi,
   }
 }

@@ -62,4 +62,31 @@ export function localizza(g: GeoData, lng: number, lat: number): Posizione {
   return { paese, regione: null }
 }
 
+/**
+ * Un punto che cade DENTRO un paese o una regione (per salvare un "già stato" senza che l'utente tocchi la mappa).
+ * Il centro del riquadro può cadere in mare o in un'altra regione (Italia, Cile, Hawaii…), quindi si prova una griglia
+ * finché localizza() restituisce proprio quel luogo. Tutto in locale.
+ */
+export function puntoInterno(g: GeoData, paese: string, regione: string | null): Coord | null {
+  const feat = regione
+    ? g.regioni.find(f => f.properties.c === paese && f.properties.r === regione)
+    : (g.europa.find(f => f.properties.n === paese) ?? g.mondo.find(f => f.properties.n === paese))
+  if (!feat) return null
+  const pts = poligoni(feat).flatMap(pl => pl[0])
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1])
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const ok = (p: Coord) => dentro(p, feat) && (() => { const l = localizza(g, p[0], p[1]); return l.paese === paese && (!regione || l.regione === regione) })()
+  const centro: Coord = [(x0 + x1) / 2, (y0 + y1) / 2]
+  if (ok(centro)) return centro
+  // poligono più grande (le isole piccole non contano), poi griglia sul suo riquadro
+  const grande = poligoni(feat).reduce((a, b) => (b[0].length > a[0].length ? b : a))[0]
+  const gx = grande.map(p => p[0]), gy = grande.map(p => p[1])
+  const [a0, a1, b0, b1] = [Math.min(...gx), Math.max(...gx), Math.min(...gy), Math.max(...gy)]
+  for (const n of [5, 9, 17, 33]) for (let i = 1; i < n; i++) for (let j = 1; j < n; j++) {
+    const p: Coord = [a0 + ((a1 - a0) * i) / n, b0 + ((b1 - b0) * j) / n]
+    if (ok(p)) return p
+  }
+  return grande[0] ? [grande[0][0], grande[0][1]] : [x0, y0]
+}
+
 export const continenteDi = (g: GeoData, paese: string) => g.mondo.find(f => f.properties.n === paese)?.properties.k ?? null

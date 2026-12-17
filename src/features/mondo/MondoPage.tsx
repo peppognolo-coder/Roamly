@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Globe2 } from 'lucide-react'
+import { Globe2, History } from 'lucide-react'
 import { PageLayout } from '@/components/layout/PageLayout'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { AnimatedPage } from '@/components/layout/AnimatedPage'
@@ -10,6 +10,7 @@ import { ProfiloMondo } from './ProfiloMondo'
 import { MappaBoundary } from './MappaBoundary'
 import { filtriMondo } from './filtriMondo'
 import { SchedaPaese } from './SchedaPaese'
+import { VisitePassate } from './VisitePassate'
 import { nomePaese } from './paesi-it'
 import type { Modalita } from './types'
 
@@ -24,6 +25,7 @@ const MODALITA: { id: Modalita; titolo: string; nota: string }[] = [
 export function MondoPage() {
   const { stats, geo, visite, modalita, setModalita, erroreModalita, isLoading, isError, riprova } = useMondoStats()
   const [selezionato, setSelezionato] = useState<string | null>(null)
+  const [passatoAperto, setPassatoAperto] = useState(false)
   const { data: badgeSalvati = [] } = useBadgeMondo()
   useRegistraBadgeMancanti(stats, geo?.regioniPerPaese)
 
@@ -87,11 +89,11 @@ export function MondoPage() {
                       <MondoMappa geo={geo} filtri={filtri} visite={visite} onPaese={setSelezionato} />
                     </Suspense>
                   </MappaBoundary>
-                  {stats.visite === 0 && (
+                  {stats.paesi.length === 0 && (
                     <div className="absolute inset-x-3 bottom-3 rounded-2xl bg-[#0c1a23]/90 text-white px-4 py-3">
                       <p className="font-lora text-base">Il tuo mondo è ancora buio</p>
                       <p className="font-dm-sans text-xs text-white/75 mt-0.5">
-                        Aggiungi un luogo a un ricordo e il paese si accende.
+                        Aggiungi un luogo a un ricordo, o segna i posti dove sei già stato.
                       </p>
                     </div>
                   )}
@@ -132,11 +134,24 @@ export function MondoPage() {
                   </p>
                 )}
 
+                <button type="button" onClick={() => setPassatoAperto(true)}
+                  className="min-h-12 px-4 rounded-2xl border border-roamly-g5 bg-white flex items-center gap-3 text-left font-dm-sans text-sm text-roamly-g0
+                    focus:outline-none focus-visible:ring-2 focus-visible:ring-roamly-g3">
+                  <History size={18} aria-hidden="true" />
+                  <span className="flex-1">
+                    <span className="block font-semibold">Dove sei già stato</span>
+                    <span className="block text-xs text-roamly-muted">
+                      {stats.passate > 0 ? `${stats.passate} ${stats.passate === 1 ? 'luogo segnato' : 'luoghi segnati'} a mano` : 'Segna i viaggi fatti prima di Roamly'}
+                    </span>
+                  </span>
+                </button>
+
                 <ProfiloMondo stats={stats} salvati={badgeSalvati} />
               </>
             )}
           </div>
         </div>
+        {passatoAperto && geo && <VisitePassate geo={geo} visite={visite} onChiudi={() => setPassatoAperto(false)} />}
       </AnimatedPage>
     </PageLayout>
   )

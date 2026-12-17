@@ -10,6 +10,8 @@ export interface Visita {
   ora: number | null  // 0-23.99
   paese: string       // nome Natural Earth (inglese)
   regione: string | null
+  /** true = segnata a mano come già visitata prima di Roamly: conta per paesi/regioni/badge, NON per km e ricordi */
+  passata?: boolean
 }
 
 export interface Posizione { paese: string; regione: string | null }
@@ -25,7 +27,8 @@ export interface MondoStats {
   paesiCompleti: number                      // paesi con >= 3 regioni al 100%
   alba: boolean
   notte: boolean
-  visite: number
+  visite: number                             // visite vere (con un ricordo)
+  passate: number                            // luoghi segnati come "già stato"
   totalePaesi: number
   punteggioMondo: number                     // 0..1 secondo la modalità
 }
